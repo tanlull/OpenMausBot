@@ -14,6 +14,12 @@ const BUILDER = join(ROOT, "electron-builder.yml");
 const MANIFEST = join(ROOT, "public", "manifest.webmanifest");
 const PHONE_NAME = join(ROOT, "packages", "phone-protocol", "src", "product-name.ts");
 const PAGES = ["index.html", "rail.html"].map((page) => join(ROOT, page));
+const INSTALL_PATH_FILES = [
+  "build/linux-openmausbot-browser.apparmor",
+  ".github/workflows/ci.yml",
+  ".github/workflows/package-linux.yml",
+  ".github/workflows/release.yml",
+].map((file) => join(ROOT, file));
 const APP_NAME = /^[A-Za-z0-9][A-Za-z0-9 .-]{0,48}[A-Za-z0-9]$/;
 const APP_ID = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$/;
 const GITHUB_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
@@ -89,6 +95,11 @@ export function applyPage(html, product) {
     .replace(/(<meta name="apple-mobile-web-app-title" content=)".*?"/, `$1${JSON.stringify(product.appName)}`);
 }
 
+/** The Linux packages install under /opt/<appName>; files electron-builder does not template name that folder. */
+export function applyInstallPath(text, product) {
+  return text.replace(/\/opt\/[^/\n]+\/resources(?=[/\s]|$)/g, `/opt/${product.appName}/resources`);
+}
+
 const readOr = (file, fallback) => { try { return readFileSync(file, "utf8"); } catch { return fallback; } };
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -99,7 +110,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const problems = [...checkProduct(yaml, product), ...checkManifest(manifest, product),
       ...(readOr(PHONE_NAME, "") === phoneNameFile(product) ? [] : ["packages/phone-protocol/src/product-name.ts does not name product.json's product"]),
       ...PAGES.filter((page) => { const html = readFileSync(page, "utf8"); return applyPage(html, product) !== html; })
-        .map((page) => `${page.slice(ROOT.length + 1)} does not carry product.json's name`)];
+        .map((page) => `${page.slice(ROOT.length + 1)} does not carry product.json's name`),
+      ...INSTALL_PATH_FILES.filter((file) => { const text = readFileSync(file, "utf8"); return applyInstallPath(text, product) !== text; })
+        .map((file) => `${file.slice(ROOT.length + 1)} does not install under /opt/${product.appName}`)];
     if (problems.length) {
       console.error(`electron-builder.yml or the web app manifest does not match product.json (run pnpm product:apply):\n${problems.map((p) => `- ${p}`).join("\n")}`);
       process.exit(1);
@@ -116,7 +129,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       const html = readFileSync(page, "utf8");
       if (applyPage(html, product) !== html) writeFileSync(page, applyPage(html, product));
     }
+    let pathsChanged = false;
+    for (const file of INSTALL_PATH_FILES) {
+      const text = readFileSync(file, "utf8");
+      if (applyInstallPath(text, product) === text) continue;
+      writeFileSync(file, applyInstallPath(text, product));
+      pathsChanged = true;
+    }
     execFileSync(process.execPath, ["--experimental-strip-types", join(ROOT, "scripts", "gen-settings-places.ts")], { stdio: "inherit" });
-    console.log(next === yaml && nextManifest === manifest && phone === phoneBefore ? "already matches product.json" : "updated from product.json");
+    console.log(next === yaml && nextManifest === manifest && phone === phoneBefore && !pathsChanged ? "already matches product.json" : "updated from product.json");
   }
 }

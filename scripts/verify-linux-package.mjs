@@ -466,18 +466,18 @@ function verifySystemPackage(extracted, label, packageType) {
     "applications",
     "com.openmausbot.app.desktop",
   );
-  const scalableIcon = path.join(
+  const themeIcon = path.join(
     extracted,
     "usr",
     "share",
     "icons",
     "hicolor",
-    "scalable",
+    "512x512",
     "apps",
-    "openmausbot.svg",
+    "openmausbot.png",
   );
   requireFile(desktopFile);
-  requireFile(scalableIcon);
+  requireFile(themeIcon);
   const desktop = readFileSync(desktopFile, "utf8");
   for (const expected of [
     `Name=${APP_NAME}`,

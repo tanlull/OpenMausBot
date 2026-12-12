@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { applyManifest, applyProduct, checkManifest, checkProduct, readProduct } from "./product.mjs";
+import { applyInstallPath, applyManifest, applyProduct, checkManifest, checkProduct, readProduct } from "./product.mjs";
 
 const yaml = readFileSync(new URL("../electron-builder.yml", import.meta.url), "utf8");
 const manifest = readFileSync(new URL("../public/manifest.webmanifest", import.meta.url), "utf8");
@@ -42,5 +42,10 @@ describe("product.json drives the installer config", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it("moves the Linux install folder in files electron-builder does not template", () => {
+    const text = "run: smoke --resources /opt/AnAnt/resources\nprofile x /opt/AnAnt/resources/browser-engine/chrome {\n/opt/openmausbot-browser/chrome\n";
+    expect(applyInstallPath(text, renamed)).toBe("run: smoke --resources /opt/AcmeHelper/resources\nprofile x /opt/AcmeHelper/resources/browser-engine/chrome {\n/opt/openmausbot-browser/chrome\n");
   });
 });
