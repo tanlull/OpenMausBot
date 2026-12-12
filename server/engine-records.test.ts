@@ -29,6 +29,8 @@ function dataDir(): string {
 const startOf = (pid: number) => process.platform === "linux"
   ? (() => { const stat = readFileSync(`/proc/${pid}/stat`, "utf8"); return stat.slice(stat.lastIndexOf(")") + 2).split(" ")[19]; })()
   : execFileSync("/bin/ps", ["-o", "lstart=", "-p", String(pid)], { encoding: "utf8", env: { ...process.env, LC_ALL: "C" } }).trim();
+/** macOS ps pads a one-digit day ("Dec  9"); the recorded and listed lstart have single spaces. */
+const recordedStart = (pid: number) => startOf(pid).replace(/\s+/g, " ");
 const running = (pid: number) => {
   try { return !execFileSync("ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8" }).trim().startsWith("Z"); } catch { return false; }
 };
@@ -46,7 +48,7 @@ async function leftover(dir: string, tag: string, server: { pid: number; start: 
   const run = join(dir, ENGINE_RUNS_DIR, tag);
   mkdirSync(run, { recursive: true });
   writeFileSync(join(run, "server.json"), JSON.stringify(server));
-  writeFileSync(join(run, `${engine.pid}.json`), JSON.stringify({ pid: engine.pid, start: startOf(engine.pid!) }));
+  writeFileSync(join(run, `${engine.pid}.json`), JSON.stringify({ pid: engine.pid, start: recordedStart(engine.pid!) }));
   return { engine: engine.pid!, child: Number(readFileSync(pids, "utf8").trim()), run };
 }
 

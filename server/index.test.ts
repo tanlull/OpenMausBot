@@ -1757,9 +1757,9 @@ describe("harness HTTP API", () => {
 
     try {
       const result = await new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolve, reject) => {
-        // On Windows without wmic the lease reads the other server's start time through Windows PowerShell, whose first
-        // start on a CI runner takes several seconds.
-        const timer = setTimeout(() => reject(new Error("competing server did not exit")), process.platform === "win32" ? 30_000 : 5_000);
+        // Loading the server on a busy CI runner can take over 5 s, and on Windows without wmic the lease reads the other
+        // server's start time through Windows PowerShell, whose first start there takes several seconds more.
+        const timer = setTimeout(() => reject(new Error("competing server did not exit")), 30_000);
         timer.unref?.();
         contender.once("close", (code, signal) => {
           clearTimeout(timer);
